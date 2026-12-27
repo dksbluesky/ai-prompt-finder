@@ -56,7 +56,7 @@ export const curatedSeeds: CuratedSeed[] = [
     collection: 'curated',
     curated: true,
     domain: 'image',
-    title: '城市上空客機飛越',
+    title: '飛機飛越城市上空',
     quickLabel: '/jetflyover',
     category: '圖像生成',
     shortUse: '指定機型與城市天際線，生成低空飛越的寫實航拍視覺。',
@@ -64,8 +64,8 @@ export const curatedSeeds: CuratedSeed[] = [
     description: '指定機型與城市，生成低空飛越城市上空的寫實攝影提示詞。',
     template: '',
     useCases: ['社群視覺', '航空攝影概念', '城市海報'],
-    keywords: ['jet', 'flyover', 'jetflyover', 'aircraft', 'airplane', 'city', '航空', '客機', '飛越', '城市'],
-    aliases: ['/jetflyover', '/jet-flyover', 'jet flyover', '客機飛越'],
+    keywords: ['jet', 'flyover', 'jetflyover', 'aircraft', 'airplane', 'city', '航空', '飛機', '客機', '戰機', '飛越', '城市'],
+    aliases: ['/jetflyover', '/jet-flyover', 'jet flyover', '客機飛越', '飛機飛越', '戰機飛越'],
     exampleQuery: 'A350-900 飛越台南市上空',
     language: 'zh-Hant',
     english: {
@@ -107,8 +107,8 @@ export const curatedSeeds: CuratedSeed[] = [
         const extra = val(values, 'extra');
         if (zh) {
           const lines = [
-            `請生成一張寫實航空攝影風格的畫面：一架 ${aircraft} 客機低空飛越 ${city} 上空。`,
-            '從略高的追焦視角拍攝，機身塗裝、引擎細節與機翼受光真實清晰，下方呈現城市街道與天際線層次，空氣透視自然。',
+            `請生成一張寫實航空攝影風格的畫面：一架 ${aircraft} 低空飛越 ${city} 上空。`,
+            '從略高的追焦視角拍攝，機身塗裝、引擎細節與機翼受光真實清晰，下方呈現城市街道與天際線層次，空氣透視自然。依機型實際尺寸、地標尺度、合理拍攝距離和透視呈現飛機與建築的相對大小；避免飛機過度放大或地標比例失真，仍保持完整機身入鏡與輪廓細節清晰。',
           ];
           if (aspect) lines.push(`建議構圖比例：${aspect}（若圖片工具需另外設定尺寸，請同步調整）。`);
           if (extra) lines.push(`補充細節與氛圍：${extra}`);
@@ -116,7 +116,7 @@ export const curatedSeeds: CuratedSeed[] = [
         }
         const lines = [
           `Create a realistic aviation photograph of a ${aircraft} flying low over ${city}.`,
-          'Shoot from a slightly elevated tracking perspective with crisp fuselage and wing lighting, natural atmospheric depth, and recognizable urban skyline details below.',
+          'Shoot from a slightly elevated tracking perspective with crisp fuselage and wing lighting, natural atmospheric depth, and recognizable urban skyline details below. Preserve believable relative scale between the aircraft and buildings using the actual aircraft dimensions, landmark size, realistic camera distance and perspective. Avoid an oversized aircraft or distorted landmarks while keeping the entire aircraft in frame and its details crisp.',
         ];
         if (aspect) lines.push(`Target aspect ratio: ${aspect} (also set dimensions in the image tool if supported).`);
         if (extra) lines.push(`Additional style and details: ${extra}`);
@@ -475,84 +475,124 @@ export const curatedSeeds: CuratedSeed[] = [
     },
   },
 
-  // 7. Storyboard (Video)
+  // 7. Storyboard (Video) — visual storyboard by default, text shot list optional
   {
     id: 'curated-storyboard',
     collection: 'curated',
     curated: true,
     domain: 'video',
-    title: '影片分鏡腳本',
+    title: '影片圖像分鏡／文字腳本',
     quickLabel: '/storyboard',
     category: '影片企劃',
-    shortUse: '將拍攝點子拆解為含景別、運鏡、畫面與旁白的分鏡表。',
-    enShortUse: 'Turn a video idea into a shot-by-shot storyboard with framing, camera motion, and audio.',
-    description: '把影片構想拆成清楚可拍的分鏡表，含鏡頭運動與聲音提示。',
+    shortUse: '將影片構想變成圖像分鏡，或選擇文字分鏡表。',
+    enShortUse: 'Turn a video concept into a visual storyboard or a written shot list.',
+    description: '預設輸出有連續情節的多格圖像分鏡，也可切換文字分鏡腳本；可搭配參考照片。',
     template: '',
-    useCases: ['品牌短片', '廣告前製', 'AI 影片生成準備'],
-    keywords: ['storyboard', 'shots', 'video plan', '分鏡', '腳本', '鏡頭'],
-    aliases: ['/storyboard', 'storyboard', '分鏡表'],
-    exampleQuery: '30 秒咖啡品牌短片 6 鏡分鏡表',
+    useCases: ['AI 影片生成準備', '品牌短片', '廣告前製'],
+    keywords: ['storyboard', 'visual storyboard', 'shots', 'video plan', '圖像分鏡', '分鏡', '腳本', '鏡頭'],
+    aliases: ['/storyboard', 'storyboard', '分鏡表', '圖像分鏡'],
+    exampleQuery: '高爾夫生日影片，8 格圖像分鏡',
     language: 'zh-Hant',
     english: {
-      title: 'Video Storyboard',
+      title: 'Visual / Written Storyboard',
       category: 'Video Planning',
-      description: 'Break a video concept into a shot-by-shot storyboard with camera moves and audio.',
+      description: 'Create a sequential visual storyboard by default or switch to a written shot-by-shot table.',
       template: '',
-      useCases: ['Brand spot', 'Pre-production', 'AI video planning'],
-      exampleQuery: '6-shot storyboard for a 30s coffee spot',
+      useCases: ['AI video planning', 'Brand spot', 'Pre-production'],
+      exampleQuery: '8-panel storyboard for a golf birthday video',
     },
     structured: {
       domain: 'video',
       fields: [
         {
+          key: 'output',
+          label: '輸出類型',
+          enLabel: 'Output type',
+          type: 'select',
+          defaultValue: 'image',
+          enDefaultValue: 'image',
+          options: [
+            { value: 'image', label: '圖像分鏡', enLabel: 'Visual storyboard' },
+            { value: 'text', label: '文字分鏡表', enLabel: 'Written shot list' },
+          ],
+        },
+        {
           key: 'concept',
-          label: '影片主題與核心訊息（必填）',
-          enLabel: 'Video concept (required)',
-          type: 'text',
+          label: '影片主題與情節（必填）',
+          enLabel: 'Video concept & story (required)',
+          type: 'textarea',
           required: true,
-          placeholder: '30 秒手沖咖啡品牌短片，傳達早晨慢生活',
-          enPlaceholder: '30s pour-over coffee spot about calm mornings',
+          placeholder: '例如：高爾夫第十八洞推桿進洞，歡呼並出現生日煙火',
+          enPlaceholder: 'E.g. 18th-hole putt sinks, cheering and birthday fireworks',
         },
         {
           key: 'shots',
-          label: '鏡頭數量',
-          enLabel: 'Number of shots',
+          label: '分鏡格數／鏡頭數',
+          enLabel: 'Number of panels / shots',
           type: 'text',
           defaultValue: '6',
           enDefaultValue: '6',
-          placeholder: '6',
-          enPlaceholder: '6',
+          placeholder: '4、6、8',
+          enPlaceholder: '4, 6, 8',
+        },
+        aspectField('16:9'),
+        {
+          key: 'duration',
+          label: '預計影片長度（選填）',
+          enLabel: 'Target video duration (optional)',
+          type: 'text',
+          placeholder: '12 秒',
+          enPlaceholder: '12 seconds',
         },
         {
           key: 'tone',
           label: '視覺與節奏風格（選填）',
           enLabel: 'Tone & pacing (optional)',
           type: 'text',
-          placeholder: '溫暖寫實、節奏從容',
-          enPlaceholder: 'warm, unhurried, tactile',
+          placeholder: '寫實電影感、歡樂自然',
+          enPlaceholder: 'cinematic realism, joyful and natural',
         },
-        extraField('選填：目標受眾、禁止出現的元素或結尾 CTA', 'Optional: target audience, elements to avoid, ending CTA'),
+        extraField('選填：參考照片請在 AI 對話中附上；可補充人物、音效或結尾要求', 'Optional: attach reference photos in the AI chat; add character, sound, or ending requirements'),
       ],
       render: (values, zh) => {
         const concept = val(values, 'concept');
         const shots = val(values, 'shots') || '6';
+        const aspect = resolveAspect(values);
+        const duration = val(values, 'duration');
         const tone = val(values, 'tone');
         const extra = val(values, 'extra');
+        const visual = val(values, 'output') !== 'text';
         if (zh) {
-          const lines = [
-            `請為以下影片概念規劃一份 ${shots} 鏡的分鏡腳本：「${concept}」。`,
+          const lines = visual ? [
+            '請根據以下影片構想，直接生成一張包含 ' + shots + ' 格、按故事順序編號的圖像分鏡（Storyboard），不是只輸出文字表格：「' + concept + '」。',
+            '從開場到結尾以連續的關鍵畫面呈現，每格情節有明確進展，按閱讀方向排列，格線整齊，不多格、不少格、不重複。每格應有清楚的景別與動作，兼顧後續圖轉影片的構圖安全範圍。',
+            '如有上傳參考照片，請保留人物的臉部特徵、身分及自然比例；全組分鏡的人物、服裝、重要道具、場景與光線保持合理連續，除非情節明確要求變更。參考照片請在 AI 對話中附上，本工具不會上傳檔案。',
+            '依影片內容安排不同景別與視角，避免過多文字遮擋畫面；必要時只用簡短鏡號或提示，讓圖像成為主體。',
+          ] : [
+            '請為以下影片概念規劃一份 ' + shots + ' 鏡的文字分鏡腳本：「' + concept + '」。',
             '請以表格呈現每個鏡頭的：鏡號、預估秒數、景別與運鏡（如特寫、緩慢推進）、畫面內容、旁白或字幕、音效／配樂建議。',
+            '如有參考照片，請依照片中的人物與場景設定保持連續性；必要時在 AI 對話中附上照片。',
           ];
-          if (tone) lines.push(`整體風格與節奏：${tone}。`);
-          if (extra) lines.push(`補充條件：${extra}`);
+          if (aspect) lines.push((visual ? '整張圖像分鏡畫幅比例：' : '目標影片畫幅比例：') + aspect + '。');
+          if (duration) lines.push('預計整部影片長度：' + duration + '；依故事節奏規劃各鏡頭時間。');
+          if (tone) lines.push('整體風格與節奏：' + tone + '。');
+          if (extra) lines.push('補充條件：' + extra);
           return lines.join('\n');
         }
-        const lines = [
-          `Create a ${shots}-shot video storyboard for: "${concept}".`,
+        const lines = visual ? [
+          'Directly generate one visual storyboard image with exactly ' + shots + ' numbered panels in chronological story order, not merely a written table, for: "' + concept + '".',
+          'Use a clean ordered grid of sequential keyframes from opening to ending, with distinct action and framing in every panel. Do not omit, duplicate, or add panels; keep safe composition margins for later image-to-video editing.',
+          'If reference photos are supplied, preserve facial identity and natural proportions. Keep characters, wardrobe, key props, locations, and lighting consistent unless the story requires a change. Attach reference photos directly in the AI chat; this tool does not upload files.',
+          'Use varied camera framing where appropriate, minimize text overlays, and make the visual action the main focus.',
+        ] : [
+          'Create a ' + shots + '-shot written video storyboard for: "' + concept + '".',
           'Present a table with Shot #, Duration, Framing & Camera Move, Visual Action, Voiceover/Text, and Sound/Music cues.',
+          'If reference photos are provided, preserve continuity of their character and setting; attach them in the AI chat if needed.',
         ];
-        if (tone) lines.push(`Visual tone and pacing: ${tone}.`);
-        if (extra) lines.push(`Additional requirements: ${extra}`);
+        if (aspect) lines.push((visual ? 'Overall storyboard canvas aspect ratio: ' : 'Target video aspect ratio: ') + aspect + '.');
+        if (duration) lines.push('Target total video duration: ' + duration + '; plan each shot around the story pacing.');
+        if (tone) lines.push('Visual tone and pacing: ' + tone + '.');
+        if (extra) lines.push('Additional requirements: ' + extra);
         return lines.join('\n');
       },
     },
