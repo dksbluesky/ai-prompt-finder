@@ -1535,13 +1535,6 @@ export default function App() {
                 <button type="button" className="v3-btn-ghost" onClick={() => openDestination('https://chatgpt.com/')}>
                   {zh ? '開啟 ChatGPT ↗' : 'ChatGPT ↗'}
                 </button>
-                <button
-                  type="button"
-                  className="v3-btn-ghost"
-                  onClick={() => openDestination('https://chatgpt.com/codex')}
-                >
-                  {zh ? '開啟 Codex ↗' : 'Codex ↗'}
-                </button>
                 <button type="button" className="v3-btn-primary" onClick={handleEditorCopy}>
                   {zh ? '複製提示詞' : 'Copy prompt'}
                 </button>
