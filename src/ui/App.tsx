@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { checkAliasCollision, formatAlias, normalizeAlias, suggestPersonalAlias } from '../aliases';
 import { communityPrompts } from '../data/community';
 import { localizeCommunityPrompt } from '../data/community-en';
@@ -151,6 +152,15 @@ export default function App() {
     keywordsText: string;
     error: string;
   } | null>(null);
+
+  // Keep the underlying page from scrolling or receiving a displaced click
+  // while a dialog is open. Dialogs themselves live outside the page shell.
+  const modalOpen = Boolean(selected || saveModal);
+  useEffect(() => {
+    if (!modalOpen) return;
+    document.documentElement.classList.add('v3-modal-open');
+    return () => document.documentElement.classList.remove('v3-modal-open');
+  }, [modalOpen]);
 
   const zh = lang === 'zh';
 
@@ -605,7 +615,7 @@ export default function App() {
   ];
 
   return (
-    <div className="v3-shell">
+    <div className="v3-shell" inert={modalOpen}>
       <aside className="v3-sidebar" aria-label={zh ? '主導覽' : 'Main navigation'}>
         <a className="v3-brand" href="./">
           <span className="v3-brand-mark">P</span>
@@ -1219,10 +1229,11 @@ export default function App() {
       </nav>
 
       {/* Shared two-panel Editor Modal */}
-      {selected && selectedLocalized && activeDraft && (
+      {selected && selectedLocalized && activeDraft && createPortal(
         <div
           className="v3-overlay"
-          onMouseDown={(e) => {
+          inert={Boolean(saveModal)}
+          onClick={(e) => {
             if (e.target === e.currentTarget) setSelected(null);
           }}
         >
@@ -1541,12 +1552,13 @@ export default function App() {
               </div>
             </footer>
           </section>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* Save My Version / Edit Personal Prompt Modal */}
-      {saveModal && (
-        <div className="v3-overlay center">
+      {saveModal && createPortal(
+        <div className="v3-overlay center v3-save-overlay">
           <section className="v3-modal-card" role="dialog" aria-modal="true">
             <header className="v3-modal-head">
               <div>
@@ -1561,7 +1573,7 @@ export default function App() {
                     : 'Save my version'}
                 </h2>
               </div>
-              <button type="button" className="v3-close-btn" onClick={() => setSaveModal(null)}>
+              <button type="button" className="v3-close-btn" onClick={() => setSaveModal(null)} aria-label={zh ? '關閉儲存視窗' : 'Close save dialog'}>
                 ×
               </button>
             </header>
@@ -1634,13 +1646,15 @@ export default function App() {
               </button>
             </footer>
           </section>
-        </div>
+        </div>,
+        document.body
       )}
 
-      {notice && (
+      {notice && createPortal(
         <div className="v3-toast" role="status">
           {notice}
-        </div>
+        </div>,
+        document.body
       )}
       <ServiceWorker />
     </div>

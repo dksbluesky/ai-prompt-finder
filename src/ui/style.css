@@ -722,10 +722,20 @@ button {
 }
 
 /* Shared Two-Panel Editor Modal */
+html.v3-modal-open,
+html.v3-modal-open body {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+/* A portal keeps dialogs out of the scrolling page/grid and its layers. */
 .v3-overlay {
   position: fixed;
   inset: 0;
   z-index: 40;
+  height: 100dvh;
+  overflow: hidden;
+  overscroll-behavior: contain;
   background: rgba(15, 32, 30, 0.52);
   display: flex;
   align-items: center;
@@ -736,6 +746,7 @@ button {
 .v3-editor-modal {
   width: min(1040px, 100%);
   max-height: 92vh;
+  max-height: min(92dvh, calc(100dvh - 40px));
   background: var(--surface);
   border-radius: 16px;
   display: flex;
@@ -745,12 +756,18 @@ button {
 }
 
 .v3-editor-head {
+  flex: none;
   padding: 18px 24px;
   border-bottom: 1px solid var(--border);
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
   gap: 16px;
+}
+
+.v3-editor-head > :first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .v3-editor-badges {
@@ -800,6 +817,7 @@ button {
   color: var(--text-muted);
   width: 32px;
   height: 32px;
+  flex: none;
   border-radius: 50%;
   font-size: 20px;
   line-height: 1;
@@ -814,6 +832,7 @@ button {
 }
 
 .v3-editor-left {
+  overscroll-behavior: contain;
   padding: 20px 22px;
   border-right: 1px solid var(--border);
   background: #fafcfb;
@@ -824,6 +843,7 @@ button {
 }
 
 .v3-editor-right {
+  overscroll-behavior: contain;
   padding: 20px 22px;
   display: flex;
   flex-direction: column;
@@ -1015,6 +1035,7 @@ button {
 }
 
 .v3-editor-foot {
+  flex: none;
   padding: 14px 24px;
   border-top: 1px solid var(--border);
   background: var(--surface);
@@ -1033,10 +1054,24 @@ button {
   flex-wrap: wrap;
 }
 
+/* Dialog controls keep their visual and hit areas together. */
+.v3-editor-head-actions button,
+.v3-editor-foot button,
+.v3-modal-head button,
+.v3-modal-foot button {
+  flex-shrink: 0;
+  touch-action: manipulation;
+}
+
+.v3-save-overlay {
+  z-index: 50;
+}
+
 /* Save Modal */
 .v3-modal-card {
   width: min(520px, 100%);
   max-height: 92vh;
+  max-height: min(92dvh, calc(100dvh - 40px));
   background: var(--surface);
   border-radius: 16px;
   display: flex;
@@ -1046,6 +1081,7 @@ button {
 }
 
 .v3-modal-head {
+  flex: none;
   padding: 18px 22px;
   border-bottom: 1px solid var(--border);
   display: flex;
@@ -1059,6 +1095,8 @@ button {
 }
 
 .v3-modal-form {
+  min-height: 0;
+  overscroll-behavior: contain;
   padding: 18px 22px;
   overflow-y: auto;
   display: flex;
@@ -1107,6 +1145,7 @@ button {
 }
 
 .v3-modal-foot {
+  flex: none;
   padding: 14px 22px;
   border-top: 1px solid var(--border);
   display: flex;
@@ -1117,6 +1156,7 @@ button {
 .v3-toast {
   position: fixed;
   z-index: 60;
+  pointer-events: none;
   bottom: 24px;
   left: 50%;
   transform: translateX(-50%);
@@ -1145,10 +1185,55 @@ button {
   }
 }
 
+/* Touch-enabled tablets may also have a mouse. Do not move hit targets on hover. */
+@media (any-pointer: coarse) {
+  .v3-card:hover,
+  .v3-list-card:hover {
+    transform: none;
+  }
+  .v3-fav-btn,
+  .v3-card-top-right .v3-mini-btn,
+  .v3-chip,
+  .v3-btn-primary,
+  .v3-btn-secondary,
+  .v3-btn-ghost,
+  .v3-hint-btn,
+  .v3-nav-item,
+  .v3-bottom-tab,
+  .v3-search-bar button,
+  .v3-prompt-bar-btns button,
+  .v3-lang-btn {
+    touch-action: manipulation;
+  }
+}
+
+/* Landscape uses the current visible viewport, including browser UI changes. */
+@media (orientation: landscape) and (max-width: 1366px) and (max-height: 900px) {
+  .v3-overlay {
+    padding: 12px;
+  }
+  .v3-editor-modal,
+  .v3-modal-card {
+    max-height: calc(100dvh - 24px);
+  }
+}
+
 /* Mobile & Narrow Tablet (<= 768px): bottom tabs, full width, stacked editor, no horizontal scroll */
 @media (max-width: 768px) {
   .v3-shell {
-    display: block;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    height: 100vh;
+    height: 100dvh;
+    overflow: hidden;
+  }
+  .v3-content-wrap {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scroll-padding-top: 60px;
   }
   .v3-sidebar {
     display: none;
@@ -1178,7 +1263,7 @@ button {
     gap: 8px;
   }
   .v3-main {
-    padding: 20px 16px 88px;
+    padding: 20px 16px 24px;
   }
   .v3-page-head h1 {
     font-size: 21px;
@@ -1194,10 +1279,8 @@ button {
     display: none;
   }
   .v3-bottom-tabs {
-    position: fixed;
-    left: 0;
-    right: 0;
-    bottom: 0;
+    position: static;
+    flex: none;
     z-index: 30;
     background: var(--surface);
     border-top: 1px solid var(--border);
