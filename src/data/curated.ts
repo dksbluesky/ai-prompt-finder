@@ -167,71 +167,76 @@ export const curatedSeeds: CuratedSeed[] = [
     },
   },
 
-  // 3. Airplane Window Thinking (Image)
+  // 3. Airplane Window Thinking (Image) — uploaded reference person seated by airplane window
   {
     id: 'curated-airplane-window',
     collection: 'curated',
     curated: true,
     domain: 'image',
-    title: '機窗沉思視角',
-    quickLabel: '/window-thinking',
+    title: '機窗旁沉思人像',
+    quickLabel: '/airplanewindowthinking',
     category: '圖像生成',
-    shortUse: '第一人稱機艙靠窗望向雲海或城市夜景的靜謐電影畫面。',
-    enShortUse: 'First-person airplane window view looking out at clouds or city lights.',
-    description: '營造從飛機靠窗座位望向窗外風景的沉思氛圍視覺。',
+    shortUse: '將上傳的參考人物自然置於飛機靠窗座位，望向窗外沉思並保留五官身分。',
+    enShortUse: 'Place the uploaded person seated by an airplane window looking thoughtfully outside.',
+    description: '依上傳參考照片保留人物五官與身分，呈現坐在飛機靠窗座位望向窗外沉思的寫實畫面。',
     template: '',
-    useCases: ['心情配圖', '旅行故事', '配樂封面'],
-    keywords: ['airplane window', 'thinking', 'clouds', 'flight', '機窗', '雲海', '沉思', '旅行'],
-    aliases: ['/window-thinking', 'airplane window thinking', '機窗視角'],
-    exampleQuery: '機窗看出去的日落雲海',
+    useCases: ['個人形象寫真', '旅行故事', '社群配圖'],
+    keywords: ['airplanewindowthinking', 'airplane window', 'thinking', 'portrait', 'flight', '機窗', '沉思', '人像', '旅行'],
+    aliases: ['/airplanewindowthinking', '/window-thinking', 'airplane window thinking', '機窗沉思'],
+    exampleQuery: '坐在飛機靠窗座位望向日落雲海的沉思照片',
     language: 'zh-Hant',
     english: {
       title: 'Airplane Window Thinking',
       category: 'Image Generation',
-      description: 'Reflective first-person view from an airplane window overlooking clouds or lights.',
+      description: 'Place the uploaded reference person seated by an airplane window, looking contemplatively outside while preserving facial identity.',
       template: '',
-      useCases: ['Mood visual', 'Travel story', 'Playlist cover'],
-      exampleQuery: 'Sunset clouds from an airplane window',
+      useCases: ['Personal portrait', 'Travel story', 'Social visual'],
+      exampleQuery: 'Reference person seated by airplane window at sunset',
     },
     structured: {
       domain: 'image',
+      requiresAttachment: true,
+      attachmentNote: '請於複製後在 AI 對話中上傳人物參考照片（本應用不會上傳或保存您的檔案）。',
+      enAttachmentNote: 'Upload your reference person photo directly in your AI chat after copying (this app uploads nothing).',
       fields: [
         {
-          key: 'view',
-          label: '窗外風景（選填）',
-          enLabel: 'Window view (optional)',
+          key: 'clothing',
+          label: '服裝造型（選填）',
+          enLabel: 'Clothing (optional)',
           type: 'text',
-          placeholder: '日落金色雲海、黎明海岸線、城市燈火',
-          enPlaceholder: 'golden sunset clouds, dawn coastline, city lights',
+          placeholder: '米色針織毛衣、簡約深色大衣',
+          enPlaceholder: 'cream knit sweater, tailored dark coat',
         },
         {
-          key: 'mood',
-          label: '情緒與質感（選填）',
-          enLabel: 'Mood & film look (optional)',
+          key: 'background',
+          label: '窗外風景（選填）',
+          enLabel: 'Outside scenery (optional)',
           type: 'text',
-          placeholder: '寧靜沉思、35mm 底片顆粒、微弱機艙倒影',
-          enPlaceholder: 'quiet reflection, 35mm film grain, subtle window reflection',
+          placeholder: '日落金色雲海、高空雲層與海岸線',
+          enPlaceholder: 'golden sunset clouds, high-altitude cloud layer',
         },
         aspectField('16:9'),
-        extraField('選填：桌上放著筆記本或咖啡、機翼入鏡', 'Optional: notebook or coffee on tray table, wing tip visible'),
+        extraField('選填：自然側臉光影、底片質感、桌上咖啡', 'Optional: soft window side-light, 35mm film grain, coffee on tray'),
       ],
       render: (values, zh) => {
-        const view = val(values, 'view');
-        const mood = val(values, 'mood');
+        const clothing = val(values, 'clothing');
+        const background = val(values, 'background');
         const aspect = resolveAspect(values);
         const extra = val(values, 'extra');
         if (zh) {
           const lines = [
-            `請生成一張第一人稱機艙靠窗視角的寫實照片，從橢圓形機窗望向窗外${view ? `的「${view}」` : '遼闊雲海與天際線'}。`,
-            `機艙內部光線柔和略暗，突顯窗外的自然光影與細微玻璃反光${mood ? `，整體呈現${mood}` : '，營造安靜沉思的氛圍'}。`,
+            '請根據我上傳的參考照片生成一張寫實照片：讓照片中的人物清楚入鏡，坐在飛機靠窗座位上，側身或微側臉平靜地望向機窗外沉思（非第一人稱視角）。',
+            `請嚴格保留上傳人物的臉部特徵、五官比例與個人身分辨識度${clothing ? `，服裝可搭配「${clothing}」` : ''}。`,
+            `機艙環境自然寫實，窗外呈現「${background || '高空雲海與柔和天際光線'}」，窗光柔和映照人物臉龐與衣料質感。`,
           ];
           if (aspect) lines.push(`畫面比例：${aspect}。`);
-          if (extra) lines.push(`補充元素：${extra}`);
+          if (extra) lines.push(`補充細節：${extra}`);
           return lines.join('\n');
         }
         const lines = [
-          `Create a realistic first-person photograph looking out through an airplane cabin window toward ${view || 'a vast sea of clouds and distant horizon'}.`,
-          `Keep the cabin interior softly dimmed so natural light and subtle window reflections stand out${mood ? `, with ${mood}` : ', conveying a quiet, reflective mood'}.`,
+          'Create a realistic photograph using my uploaded reference photo: show the person visibly in frame, seated by an airplane window and looking contemplatively outside (not a first-person POV).',
+          `Strictly preserve the person’s facial features, proportions, and identity${clothing ? `, dressed in ${clothing}` : ''}.`,
+          `Render a believable aircraft cabin interior with ${background || 'high-altitude clouds and soft horizon light'} visible outside the window, casting natural side light across their face.`,
         ];
         if (aspect) lines.push(`Aspect ratio: ${aspect}.`);
         if (extra) lines.push(`Additional details: ${extra}`);
@@ -731,63 +736,82 @@ export const curatedSeeds: CuratedSeed[] = [
     collection: 'community',
     curated: true,
     domain: 'study',
-    title: '專業速查表產生器',
-    quickLabel: '/cheatsheet',
+    title: '圖解學習單／重點卡 (Pro Cheat Sheet)',
+    quickLabel: '/procheatsheet',
     category: '學習與知識',
-    shortUse: '將複雜工具或學科濃縮成一頁式語法、步驟與常見地雷速查表。',
-    enShortUse: 'Condense a topic into a practical one-page cheat sheet with pitfalls.',
-    description: '整理主題的精簡快速參考表，含核心語法、典型範例與易錯提醒。',
+    shortUse: '將上傳的逐字稿、圖片或主題轉成手機好讀的圖解式學習重點卡。',
+    enShortUse: 'Turn an uploaded transcript, image, or topic into an illustrated mobile-friendly learning sheet.',
+    description: '依上傳逐字稿、圖片或指定主題，製作結構清楚、不漏掉來源重點的圖解／閃卡風學習單。',
     template: '',
-    useCases: ['考前複習', '工作速查', '新工具上手'],
-    keywords: ['cheatsheet', 'quick reference', '速查表', '重點表'],
-    aliases: ['/cheatsheet', 'quick reference', 'reference guide', '速查', '重點表'],
-    exampleQuery: '做一張 SQL 常用查詢速查表',
+    useCases: ['逐字稿重點圖解', '語言學習筆記', '手機速讀複習'],
+    keywords: ['procheatsheet', 'cheatsheet', 'infographic', 'flashcard', '圖解學習單', '重點卡', '速查表'],
+    aliases: ['/procheatsheet', '/cheatsheet', 'quick reference', 'reference guide', '速查', '重點表'],
+    exampleQuery: '把這份英文逐字稿做成手機好讀的圖解學習單',
     language: 'zh-Hant',
     english: {
       title: 'Pro Cheat Sheet',
       category: 'Learning & Knowledge',
-      description: 'Build a concise quick-reference cheat sheet with syntax, examples, and pitfalls.',
+      description: 'Create an illustrated infographic/flashcard-style learning sheet from your uploaded transcript, image, or topic without omitting source content.',
       template: '',
-      useCases: ['Exam review', 'Desk reference', 'Tool onboarding'],
-      exampleQuery: 'Create an SQL query cheat sheet',
+      useCases: ['Transcript study sheet', 'Language learning', 'Mobile revision'],
+      exampleQuery: 'Turn this uploaded transcript into an illustrated cheat sheet',
     },
     structured: {
       domain: 'study',
+      requiresAttachment: true,
+      attachmentNote: '可於複製後直接在 AI 對話上傳逐字稿、文件或圖片（本應用不會上傳檔案）；若只填寫下方主題亦可直接使用。',
+      enAttachmentNote: 'You can upload a transcript, document, or image directly in your AI chat after copying (this app uploads nothing), or supply a topic below.',
       fields: [
         {
-          key: 'topic',
-          label: '主題或工具名稱（必填）',
-          enLabel: 'Topic or tool (required)',
+          key: 'subject',
+          label: '主題或補充說明（選填，若已上傳檔案可留白）',
+          enLabel: 'Subject or topic (optional if source attached)',
           type: 'text',
-          required: true,
-          placeholder: 'Git 常用指令、SQL JOIN 與聚合查詢',
-          enPlaceholder: 'Git daily commands, SQL JOINs & aggregations',
+          placeholder: '多益高頻商業片語、上傳圖片的文法重點',
+          enPlaceholder: 'Business English idioms, uploaded lesson notes',
         },
         {
-          key: 'audience',
-          label: '使用者程度（選填）',
-          enLabel: 'Target level (optional)',
+          key: 'language',
+          label: '語言呈現（選填）',
+          enLabel: 'Language layout (optional)',
           type: 'text',
-          placeholder: '具備基礎概念的工程師、考前衝刺學生',
-          enPlaceholder: 'intermediate developer, exam prep student',
+          placeholder: '語言學習時以英文為主、繁體中文輔助',
+          enPlaceholder: 'English primary with Traditional Chinese secondary for language learning',
         },
-        extraField('選填：特別想涵蓋的子主題或輸出格式', 'Optional: specific subtopics or layout preference'),
+        {
+          key: 'size',
+          label: '版面與尺寸（選填）',
+          enLabel: 'Sheet size & split (optional)',
+          type: 'text',
+          placeholder: '手機直式好讀；單張塞不下才拆頁',
+          enPlaceholder: 'Mobile-friendly vertical sheet; split only if needed for readability',
+        },
+        extraField('選填：想特別強調的對話氣泡、圖示風格或記憶重點', 'Optional: dialogue bubbles, illustration cues, key focus'),
       ],
       render: (values, zh) => {
-        const topic = val(values, 'topic');
-        const audience = val(values, 'audience');
+        const subject = val(values, 'subject');
+        const language = val(values, 'language');
+        const size = val(values, 'size');
         const extra = val(values, 'extra');
         if (zh) {
           const lines = [
-            `請為「${topic}」製作一份專業快速參考表（Cheat Sheet）${audience ? `，面向「${audience}」` : ''}。`,
-            '按高頻使用情境分組，列出核心概念、語法或操作步驟、精簡可複製的典型範例，以及最常踩雷的錯誤與辨析；不確定的規則請明確標示，不要臆測。',
+            `請根據我上傳的逐字稿／圖片${subject ? `（或主題：「${subject}」）` : ''}，製作一份圖解／閃卡風格的學習重點單（Pro Cheat Sheet）。`,
+            '核心原則：完整涵蓋來源中的所有重點與細節，不可隨意省略，也不可憑空編造來源未提到的內容（若有缺漏請明示）。',
+            `排版與視覺：分為清楚有條理的區塊，搭配相關小插圖與對話氣泡（適用時）幫助記憶；字體大小須適合手機閱讀。${language ? `語言設定：${language}。` : '若為語言學習內容，請以英文為主、繁體中文為輔。'}`,
+            size
+              ? `版面尺寸：${size}；不限制固定配色，以清晰易讀為優先。`
+              : '版面原則：在保持清楚好讀的前提下優先整合成一張；若內容過多會影響閱讀，才拆分為多張以完整保留所有內容。不限制固定配色。',
           ];
           if (extra) lines.push(`補充要求：${extra}`);
           return lines.join('\n');
         }
         const lines = [
-          `Create a practical Pro Cheat Sheet for "${topic}"${audience ? ` tailored to ${audience}` : ''}.`,
-          'Group by common tasks and include core concepts, syntax/steps, minimal copyable examples, and frequent pitfalls. Flag any uncertain or version-dependent rules rather than guessing.',
+          `Create an illustrated infographic / flashcard-style learning sheet (Pro Cheat Sheet) from my uploaded transcript or image${subject ? ` (or topic: "${subject}")` : ''}.`,
+          'Core rule: cover all source content without omitting key points, and do not invent missing content—flag any gaps clearly.',
+          `Layout & visual style: organize into clear sections with relevant illustrations and dialogue bubbles where useful, using readable mobile-friendly typography. ${language ? `Language preference: ${language}.` : 'If this is for language learning, use English as primary and Traditional Chinese as secondary.'}`,
+          size
+            ? `Size & paging: ${size}. Do not force a fixed color palette; prioritize clarity.`
+            : 'Paging: fit onto one sheet if it remains comfortably readable; split only if necessary to cover all content cleanly. Do not restrict to a fixed color palette.',
         ];
         if (extra) lines.push(`Additional notes: ${extra}`);
         return lines.join('\n');

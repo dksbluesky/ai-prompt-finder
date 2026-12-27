@@ -495,5 +495,52 @@ describe('PR #1 review regression cases', () => {
     expect(getDraftKey(structuredEli5)).toBe('structured:community-eli5');
     expect(getDraftKey(legacyEli5)).toBe('legacy:community-eli5');
   });
+
+  it('resolves /procheatsheet exact search, reserves both aliases, preserves legacy 04, and renders learning-sheet semantics', () => {
+    const hits = searchIndexed(buildSearchIndex(curatedCards), '/procheatsheet', 'all', 'all');
+    expect(hits.length).toBeGreaterThan(0);
+    expect(hits[0].prompt.id).toBe('community-cheatsheet');
+    expect(hits[0].prompt.quickLabel).toBe('/procheatsheet');
+    expect(hits[0].exactCommand).toBe(true);
+
+    // Legacy 04 retains original /cheatsheet title
+    const legacyCheat = baseBuiltIns.find((p) => p.id === 'community-cheatsheet')!;
+    expect(legacyCheat.title).toBe('/cheatsheet');
+
+    // Both /procheatsheet and /cheatsheet are reserved against personal collisions
+    expect(checkAliasCollision('/procheatsheet', upgradedBuiltIns, []).ok).toBe(false);
+    expect(checkAliasCollision('/cheatsheet', upgradedBuiltIns, []).ok).toBe(false);
+
+    const card = hits[0].prompt;
+    expect(card.structured?.requiresAttachment).toBe(true);
+    const draft = createInitialDraft(card, false);
+    expect(getMissingRequiredFields(card, draft)).toEqual([]);
+    expect(draft.manualText).toContain('without omitting');
+    expect(draft.manualText).toContain('do not invent');
+    expect(draft.manualText).toContain('English as primary');
+    expect(draft.manualText).toContain('Traditional Chinese as secondary');
+    expect(draft.manualText).toContain('dialogue bubbles');
+    expect(draft.manualText).toContain('mobile-friendly');
+    expect(draft.manualText).toContain('fixed color palette');
+  });
+
+  it('resolves /airplanewindowthinking exact search, reserves both aliases, and renders visible reference-person semantics', () => {
+    const hits = searchIndexed(buildSearchIndex(curatedCards), '/airplanewindowthinking', 'all', 'all');
+    expect(hits.length).toBeGreaterThan(0);
+    expect(hits[0].prompt.id).toBe('curated-airplane-window');
+    expect(hits[0].prompt.quickLabel).toBe('/airplanewindowthinking');
+    expect(hits[0].exactCommand).toBe(true);
+
+    expect(checkAliasCollision('/airplanewindowthinking', upgradedBuiltIns, []).ok).toBe(false);
+    expect(checkAliasCollision('/window-thinking', upgradedBuiltIns, []).ok).toBe(false);
+
+    const card = hits[0].prompt;
+    expect(card.structured?.requiresAttachment).toBe(true);
+    const draft = createInitialDraft(card, false);
+    expect(draft.fields.aspect).toBe('16:9');
+    expect(draft.manualText).toContain('visibly in frame');
+    expect(draft.manualText).toContain('not a first-person POV');
+    expect(draft.manualText).toContain('facial features');
+  });
 });
 
