@@ -57,15 +57,15 @@ export const curatedSeeds: CuratedSeed[] = [
     curated: true,
     domain: 'image',
     title: '城市上空客機飛越',
-    quickLabel: '/jet-flyover',
+    quickLabel: '/jetflyover',
     category: '圖像生成',
     shortUse: '指定機型與城市天際線，生成低空飛越的寫實航拍視覺。',
     enShortUse: 'Generate a realistic low-altitude flyover of a chosen aircraft over a city.',
     description: '指定機型與城市，生成低空飛越城市上空的寫實攝影提示詞。',
     template: '',
     useCases: ['社群視覺', '航空攝影概念', '城市海報'],
-    keywords: ['jet', 'flyover', 'aircraft', 'airplane', 'city', '航空', '客機', '飛越', '城市'],
-    aliases: ['/jet-flyover', 'jet flyover', '客機飛越'],
+    keywords: ['jet', 'flyover', 'jetflyover', 'aircraft', 'airplane', 'city', '航空', '客機', '飛越', '城市'],
+    aliases: ['/jetflyover', '/jet-flyover', 'jet flyover', '客機飛越'],
     exampleQuery: 'A350-900 飛越台南市上空',
     language: 'zh-Hant',
     english: {
@@ -1277,25 +1277,26 @@ export function applyCuratedUpgrades(basePrompts: Prompt[]): Prompt[] {
 
 export function getCuratedCards(allBuiltIns: Prompt[]): Prompt[] {
   const byId = new Map(allBuiltIns.map((p) => [p.id, p]));
-  return curatedSeeds
-    .map((seed) => {
-      const targetId = seed.reusesId ?? seed.id;
-      const found = byId.get(targetId);
-      if (!found) return null;
-      return {
-        ...found,
-        // For 01 Discovery & 03 Quick Commands, show the curated bilingual title/description
-        title: seed.title,
-        description: seed.shortUse ?? seed.description,
-        english: seed.english
-          ? {
-              ...seed.english,
-              description: seed.enShortUse ?? seed.english.description,
-            }
-          : found.english,
-      };
-    })
-    .filter((p): p is Prompt => p !== null);
+  const result: Prompt[] = [];
+  for (const seed of curatedSeeds) {
+    const targetId = seed.reusesId ?? seed.id;
+    const found = byId.get(targetId);
+    if (!found) continue;
+    result.push({
+      ...found,
+      // For 01 Discovery & 03 Quick Commands, show the curated bilingual title/description
+      title: seed.title,
+      quickLabel: seed.quickLabel ?? found.quickLabel,
+      description: seed.shortUse ?? seed.description,
+      english: seed.english
+        ? {
+            ...seed.english,
+            description: seed.enShortUse ?? seed.english.description,
+          }
+        : found.english,
+    });
+  }
+  return result;
 }
 
 /**

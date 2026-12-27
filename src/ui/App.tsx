@@ -12,7 +12,9 @@ import { englishImageCategories, imageCategories, imagePrompts } from '../data/i
 import { categories, originalPrompts, SOURCE } from '../data/original';
 import {
   createInitialDraft,
+  getDraftKey,
   getMissingRequiredFields,
+  getUnresolvedStructuredPlaceholders,
   reapplyTemplate,
   switchDraftLanguage,
   updateDraftField,
@@ -22,7 +24,7 @@ import { buildSearchIndex, searchIndexed } from '../search';
 import {
   deletePersonalPrompt,
   detectPlaceholders,
-  loadDataV2,
+  loadDataV2WithStatus,
   mergeImportedData,
   saveDataV2,
 } from '../storage';
@@ -97,9 +99,15 @@ const localizePrompt = (prompt: Prompt, zh: boolean): Prompt => {
 };
 
 export default function App() {
-  const [data, setData] = useState<PersonalDataV2>(() => loadDataV2());
-  const [lang, setLang] = useState<'zh' | 'en'>('zh');
+  const [initialLoad] = useState(() => loadDataV2WithStatus());
+  const [data, setData] = useState<PersonalDataV2>(() => initialLoad.data);
+  const [v2CorruptFallback, setV2CorruptFallback] = useState(
+    () =>
+      initialLoad.status === 'corrupt-v2-recovered-v1' ||
+      initialLoad.status === 'corrupt-v2-empty'
+  );
   const [tab, setTab] = useState<TabId>('discover');
+  const [lang, setLang] = useState<'zh' | 'en'>('zh');
   const [notice, setNotice] = useState('');
 
   // 01 Discover state
@@ -133,6 +141,8 @@ export default function App() {
     mode: 'snapshot' | 'edit';
     id?: string;
     sourcePromptId?: string;
+    useCases: string[];
+    language: string;
     title: string;
     alias: string;
     category: string;
@@ -225,6 +235,7 @@ export default function App() {
   const persist = (next: PersonalDataV2): boolean => {
     if (saveDataV2(next)) {
       setData(next);
+      setV2CorruptFallback(false);
       return true;
     }
     msg(zh ? '儲存空間不足，請先匯出備份' : 'Storage is full. Export a backup first.');
@@ -234,34 +245,38 @@ export default function App() {
   // Sync draft language when lang toggles (never overwrites manual-dirty!)
   useEffect(() => {
     if (!selected) return;
+    const key = getDraftKey(selected);
     setDrafts((prev) => {
-      const existing = prev[selected.id];
+      const existing = prev[key];
       if (!existing) return prev;
       const updated = switchDraftLanguage(selected, existing, zh);
       if (updated === existing) return prev;
-      return { ...prev, [selected.id]: updated };
+      return { ...prev, [key]: updated };
     });
   }, [zh, selected]);
 
   const openEditor = (prompt: Prompt) => {
     setMissingKeys([]);
+    const key = getDraftKey(prompt);
     setDrafts((prev) => {
-      if (prev[prompt.id]) {
-        return { ...prev, [prompt.id]: switchDraftLanguage(prompt, prev[prompt.id], zh) };
+      if (prev[key]) {
+        return { ...prev, [key]: switchDraftLanguage(prompt, prev[key], zh) };
       }
-      return { ...prev, [prompt.id]: createInitialDraft(prompt, zh) };
+      return { ...prev, [key]: createInitialDraft(prompt, zh) };
     });
     setSelected(prompt);
     setData((prev) => {
       const recent = [prompt.id, ...prev.recent.filter((x) => x !== prompt.id)].slice(0, 20);
       const next = { ...prev, recent };
-      saveDataV2(next);
+      if (!v2CorruptFallback) {
+        saveDataV2(next);
+      }
       return next;
     });
   };
 
   const activeDraft: CardDraftState | null = selected
-    ? drafts[selected.id] ?? createInitialDraft(selected, zh)
+    ? drafts[getDraftKey(selected)] ?? createInitialDraft(selected, zh)
     : null;
 
   const toggleFavorite = (p: Prompt) => {
@@ -299,6 +314,16 @@ export default function App() {
       msg(zh ? '請先填寫標示為必填的欄位' : 'Please fill in the highlighted required fields first.');
       return;
     }
+    const unresolved = getUnresolvedStructuredPlaceholders(selected, activeDraft);
+    if (unresolved.length > 0) {
+      editorTextRef.current?.focus();
+      msg(
+        zh
+          ? `提示詞仍有未填寫的佔位符：${unresolved.join('、')}，請先完成替換再複製。`
+          : `Unresolved placeholders remain: ${unresolved.join(', ')}. Replace them before copying.`
+      );
+      return;
+    }
     if (!activeDraft.manualText.trim()) {
       msg(zh ? '提示詞內容不可為空' : 'Prompt text is empty.');
       return;
@@ -315,9 +340,10 @@ export default function App() {
         : 'Re-apply template? This will replace your manual edits.'
     );
     if (!confirmed) return;
+    const key = getDraftKey(selected);
     setDrafts((prev) => ({
       ...prev,
-      [selected.id]: reapplyTemplate(selected, activeDraft, zh),
+      [key]: reapplyTemplate(selected, activeDraft, zh),
     }));
     setMissingKeys([]);
   };
@@ -332,14 +358,34 @@ export default function App() {
       );
       if (!confirmed) return;
     }
+    const key = getDraftKey(selected);
     setDrafts((prev) => ({
       ...prev,
-      [selected.id]: createInitialDraft(selected, zh),
+      [key]: createInitialDraft(selected, zh),
     }));
     setMissingKeys([]);
   };
 
   const openSaveVersionModal = (prompt: Prompt | null, textSnapshot: string) => {
+    if (prompt && prompt.structured && activeDraft) {
+      const missing = getMissingRequiredFields(prompt, activeDraft);
+      if (missing.length > 0) {
+        setMissingKeys(missing);
+        fieldRefs.current[missing[0]]?.focus();
+        msg(zh ? '請先填寫必填欄位再另存版本' : 'Fill in required fields before saving your version.');
+        return;
+      }
+      const unresolved = getUnresolvedStructuredPlaceholders(prompt, activeDraft);
+      if (unresolved.length > 0) {
+        editorTextRef.current?.focus();
+        msg(
+          zh
+            ? `仍有未替換的佔位符：${unresolved.join('、')}，請先完成再另存。`
+            : `Unresolved placeholders remain: ${unresolved.join(', ')}.`
+        );
+        return;
+      }
+    }
     const localized = prompt ? localizePrompt(prompt, zh) : null;
     const suggested = suggestPersonalAlias(
       prompt?.quickLabel ?? prompt?.title ?? 'my-prompt',
@@ -349,6 +395,8 @@ export default function App() {
     setSaveModal({
       mode: 'snapshot',
       sourcePromptId: prompt?.id,
+      useCases: prompt ? [...prompt.useCases] : [],
+      language: prompt?.language ?? (zh ? 'zh-Hant' : 'en'),
       title: localized ? `${localized.title}${zh ? '（我的版本）' : ' (My version)'}` : '',
       alias: suggested,
       category: prompt?.category ?? categories[0],
@@ -364,6 +412,8 @@ export default function App() {
       mode: 'edit',
       id: p.id,
       sourcePromptId: p.sourcePromptId,
+      useCases: [...p.useCases],
+      language: p.language,
       title: p.title,
       alias: p.alias ? formatAlias(p.alias) : '',
       category: p.category,
@@ -385,6 +435,20 @@ export default function App() {
       });
       return;
     }
+    if (title.length > 160) {
+      setSaveModal({
+        ...saveModal,
+        error: zh ? '名稱不可超過 160 字元。' : 'Name must be 160 characters or fewer.',
+      });
+      return;
+    }
+    if (template.length > 50000) {
+      setSaveModal({
+        ...saveModal,
+        error: zh ? '提示詞內容不可超過 50,000 字元。' : 'Prompt content must be 50,000 characters or fewer.',
+      });
+      return;
+    }
 
     const aliasCheck = checkAliasCollision(
       saveModal.alias,
@@ -397,8 +461,8 @@ export default function App() {
       const errMsg =
         aliasCheck.reason === 'invalid'
           ? zh
-            ? '別名格式無效，請使用英數字或連字號（或留白）。'
-            : 'Invalid alias format. Use letters, numbers, hyphens, or leave blank.'
+            ? '別名格式無效，僅可使用文字、數字、底線、空白或連字號（不可含內部斜線或特殊符號）。'
+            : 'Invalid alias format. Use letters, numbers, spaces, underscores, or hyphens (no internal slashes or punctuation).'
           : zh
           ? `別名 /${aliasCheck.normalized} 與現有項目衝突（來源：${src?.title ?? src?.collection}），請更換別名或留白。`
           : `Alias /${aliasCheck.normalized} collides with "${src?.title ?? src?.collection}". Choose another or leave blank.`;
@@ -417,9 +481,9 @@ export default function App() {
       category: saveModal.category || categories[0],
       description: saveModal.description.trim() || (zh ? '個人自訂提示詞' : 'Personal prompt'),
       template,
-      useCases: [],
+      useCases: [...saveModal.useCases],
       keywords,
-      language: zh ? 'zh-Hant' : 'en',
+      language: saveModal.language || (zh ? 'zh-Hant' : 'en'),
       updatedAt: Date.now(),
       alias: aliasCheck.normalized || undefined,
       sourcePromptId: saveModal.sourcePromptId,
@@ -467,6 +531,12 @@ export default function App() {
             zh
               ? `匯入失敗：別名 ${res.alias} 與「${res.conflictTitle ?? '現有項目'}」衝突，現有資料未變更。`
               : `Import rejected: alias ${res.alias} collides with "${res.conflictTitle ?? 'existing item'}". Data unchanged.`
+          );
+        } else if (res.reason === 'id-conflict') {
+          msg(
+            zh
+              ? `匯入失敗：個人提示詞「${res.conflictTitle ?? '現有項目'}」ID 相同但內容不同，現有資料未變更。`
+              : `Import rejected: conflicting content for existing ID ("${res.conflictTitle ?? 'existing item'}"). Data unchanged.`
           );
         } else {
           msg(zh ? '檔案格式無效，現有資料未變更' : 'Invalid backup file. Existing data was not changed.');
@@ -589,6 +659,18 @@ export default function App() {
         </header>
 
         <main className="v3-main">
+          {v2CorruptFallback && (
+            <div className="v3-notice-box warning" role="alert" style={{ marginBottom: 16 }}>
+              <strong>
+                {zh ? '偵測到 v2 本機資料毀損，已安全切換為唯讀備援狀態' : 'Corrupted v2 local data detected; safe fallback active'}
+              </strong>
+              <p>
+                {zh
+                  ? '原始 v2 與 v1 儲存內容均已保留未覆蓋。建議先匯出目前資料備份，再進行匯入或儲存。'
+                  : 'Original v2 and v1 storage were preserved untouched. Export a backup before saving or importing.'}
+              </p>
+            </div>
+          )}
           {/* 01 靈感探索 */}
           {tab === 'discover' && (
             <section className="v3-section" aria-label={zh ? '靈感探索' : 'Discover'}>
@@ -1242,7 +1324,7 @@ export default function App() {
                                     setMissingKeys((k) => k.filter((x) => x !== field.key));
                                     setDrafts((prev) => ({
                                       ...prev,
-                                      [selected.id]: updateDraftField(
+                                      [getDraftKey(selected)]: updateDraftField(
                                         selected,
                                         activeDraft,
                                         field.key,
@@ -1271,7 +1353,7 @@ export default function App() {
                                       setMissingKeys((k) => k.filter((x) => x !== customKey));
                                       setDrafts((prev) => ({
                                         ...prev,
-                                        [selected.id]: updateDraftField(
+                                        [getDraftKey(selected)]: updateDraftField(
                                           selected,
                                           activeDraft,
                                           customKey,
@@ -1295,7 +1377,7 @@ export default function App() {
                                   setMissingKeys((k) => k.filter((x) => x !== field.key));
                                   setDrafts((prev) => ({
                                     ...prev,
-                                    [selected.id]: updateDraftField(
+                                    [getDraftKey(selected)]: updateDraftField(
                                       selected,
                                       activeDraft,
                                       field.key,
@@ -1318,7 +1400,7 @@ export default function App() {
                                   setMissingKeys((k) => k.filter((x) => x !== field.key));
                                   setDrafts((prev) => ({
                                     ...prev,
-                                    [selected.id]: updateDraftField(
+                                    [getDraftKey(selected)]: updateDraftField(
                                       selected,
                                       activeDraft,
                                       field.key,
@@ -1399,7 +1481,7 @@ export default function App() {
                   onChange={(e) =>
                     setDrafts((prev) => ({
                       ...prev,
-                      [selected.id]: updateDraftManualText(activeDraft, e.target.value),
+                      [getDraftKey(selected)]: updateDraftManualText(activeDraft, e.target.value),
                     }))
                   }
                   aria-label={zh ? '完整提示詞內容' : 'Full prompt text'}

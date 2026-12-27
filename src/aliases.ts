@@ -11,6 +11,8 @@ export type AliasCheckResult =
   | { ok: true; normalized: string }
   | { ok: false; reason: 'invalid' | 'collision'; normalized: string; conflict?: AliasSource };
 
+const ALLOWED_ALIAS_BODY_RE = /^[\p{L}\p{N}_\-\s]+$/u;
+
 export function normalizeAlias(raw: string): string {
   return raw
     .trim()
@@ -22,6 +24,26 @@ export function normalizeAlias(raw: string): string {
     .replace(/^-+|-+$/g, '');
 }
 
+export function validateAliasInput(raw: string): { ok: true; normalized: string } | { ok: false } {
+  const trimmed = raw.trim().normalize('NFKC');
+  if (!trimmed) {
+    return { ok: true, normalized: '' };
+  }
+  const body = trimmed.replace(/^\/+/, '');
+  if (!body || !ALLOWED_ALIAS_BODY_RE.test(body)) {
+    return { ok: false };
+  }
+  const normalized = body
+    .toLowerCase()
+    .replace(/[_\s]+/g, '-')
+    .replace(/-+/g, '-')
+    .replace(/^-+|-+$/g, '');
+  if (!normalized || normalized.length > 64) {
+    return { ok: false };
+  }
+  return { ok: true, normalized };
+}
+
 export function formatAlias(rawOrNormalized: string): string {
   const n = normalizeAlias(rawOrNormalized);
   return n ? `/${n}` : '';
@@ -30,8 +52,9 @@ export function formatAlias(rawOrNormalized: string): string {
 export function collectBuiltInAliasIndex(builtIns: Prompt[]): Map<string, AliasSource[]> {
   const map = new Map<string, AliasSource[]>();
   const add = (raw: string, prompt: Prompt) => {
-    const n = normalizeAlias(raw);
-    if (!n) return;
+    const res = validateAliasInput(raw);
+    if (!res.ok || !res.normalized) return;
+    const n = res.normalized;
     const list = map.get(n) ?? [];
     if (!list.some((item) => item.id === prompt.id && item.raw === raw)) {
       list.push({ id: prompt.id, title: prompt.title, collection: prompt.collection, raw });
@@ -43,8 +66,6 @@ export function collectBuiltInAliasIndex(builtIns: Prompt[]): Map<string, AliasS
     if (p.title.startsWith('/')) add(p.title, p);
     if (p.quickLabel) add(p.quickLabel, p);
     for (const a of p.aliases) {
-      // Only treat slash commands or ASCII/hyphenated command-like aliases as command aliases,
-      // while also indexing any explicit slash alias
       if (a.startsWith('/') || /^[a-z0-9][a-z0-9_\s-]*$/i.test(a.trim())) {
         add(a, p);
       }
@@ -62,10 +83,11 @@ export function checkAliasCollision(
   if (!candidateRaw.trim()) {
     return { ok: true, normalized: '' };
   }
-  const normalized = normalizeAlias(candidateRaw);
-  if (!normalized) {
+  const validated = validateAliasInput(candidateRaw);
+  if (!validated.ok || !validated.normalized) {
     return { ok: false, reason: 'invalid', normalized: '' };
   }
+  const normalized = validated.normalized;
 
   const builtInMap = collectBuiltInAliasIndex(builtIns);
   const builtInHits = builtInMap.get(normalized);

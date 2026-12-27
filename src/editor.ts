@@ -1,4 +1,9 @@
+import { detectPlaceholders } from './storage';
 import type { CardDraftState, Prompt } from './types';
+
+export function getDraftKey(prompt: Prompt): string {
+  return `${prompt.structured ? 'structured' : 'legacy'}:${prompt.id}`;
+}
 
 export function buildDefaultFields(prompt: Prompt, zh: boolean): Record<string, string> {
   const fields: Record<string, string> = {};
@@ -43,7 +48,6 @@ export function updateDraftField(
 ): CardDraftState {
   const fields = { ...draft.fields, [key]: value };
   if (draft.mode === 'manual-dirty') {
-    // Manual edits are the source of truth; field edits must NEVER overwrite manual text.
     return {
       ...draft,
       fields,
@@ -75,19 +79,22 @@ export function switchDraftLanguage(
   if (draft.langSnapshot === nextLang) return draft;
 
   if (draft.mode === 'manual-dirty') {
-    // Never overwrite manual text on language switch
     return {
       ...draft,
       langSnapshot: nextLang,
     };
   }
 
-  // Carry over user-entered fields; update untouched defaults to target locale default
   const nextFields = { ...draft.fields };
   if (prompt.structured) {
     for (const f of prompt.structured.fields) {
-      const prevDef = draft.langSnapshot === 'zh' ? (f.defaultValue ?? '') : (f.enDefaultValue ?? f.defaultValue ?? '');
-      const nextDef = zh ? (f.defaultValue ?? '') : (f.enDefaultValue ?? f.defaultValue ?? '');
+      const prevDef =
+        draft.langSnapshot === 'zh'
+          ? (f.defaultValue ?? '')
+          : (f.enDefaultValue ?? f.defaultValue ?? '');
+      const nextDef = zh
+        ? (f.defaultValue ?? '')
+        : (f.enDefaultValue ?? f.defaultValue ?? '');
       if ((nextFields[f.key] ?? '') === prevDef) {
         nextFields[f.key] = nextDef;
       }
@@ -122,14 +129,12 @@ export function getMissingRequiredFields(
 ): string[] {
   if (!prompt.structured) return [];
   if (draft.mode === 'manual-dirty') {
-    // In manual-dirty mode, user has taken full control of the text; only require non-empty text
     return [];
   }
   const missing: string[] = [];
   for (const f of prompt.structured.fields) {
-    if (!f.required) continue;
     const val = (draft.fields[f.key] ?? '').trim();
-    if (!val) {
+    if (f.required && !val) {
       missing.push(f.key);
     } else if (f.allowCustomOption && val === 'custom') {
       const customKey = `custom${f.key.charAt(0).toUpperCase()}${f.key.slice(1)}`;
@@ -139,4 +144,12 @@ export function getMissingRequiredFields(
     }
   }
   return missing;
+}
+
+export function getUnresolvedStructuredPlaceholders(
+  prompt: Prompt,
+  draft: CardDraftState
+): string[] {
+  if (!prompt.structured) return [];
+  return detectPlaceholders(draft.manualText);
 }

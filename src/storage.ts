@@ -1,4 +1,4 @@
-import { checkAliasCollision, normalizeAlias } from './aliases';
+import { checkAliasCollision, normalizeAlias, validateAliasInput } from './aliases';
 import type { PersonalData, PersonalDataV2, PersonalPrompt, Prompt } from './types';
 
 export const STORAGE_KEY = 'ai-prompt-finder.personal.v1';
@@ -93,10 +93,16 @@ export function validatePersonalDataV2(value: unknown): PersonalDataV2 | null {
   for (const raw of x.prompts) {
     if (!isValidPersonalPrompt(raw, true)) return null;
     if (ids.has(raw.id)) return null;
+    let normalizedAlias: string | undefined;
+    if (raw.alias !== undefined && raw.alias.trim() !== '') {
+      const aliasCheck = validateAliasInput(raw.alias);
+      if (!aliasCheck.ok || !aliasCheck.normalized) return null;
+      normalizedAlias = aliasCheck.normalized;
+    }
     ids.add(raw.id);
     prompts.push({
       ...raw,
-      alias: raw.alias ? normalizeAlias(raw.alias) || undefined : undefined,
+      alias: normalizedAlias,
     });
   }
   if (!x.favorites.every((v) => typeof v === 'string') || !x.recent.every((v) => typeof v === 'string')) {
@@ -142,30 +148,68 @@ export function saveData(data: PersonalData): boolean {
   }
 }
 
-export function loadDataV2(storage: Pick<Storage, 'getItem' | 'setItem'> = localStorage): PersonalDataV2 {
+export type LoadV2Status =
+  | 'ok'
+  | 'migrated-v1'
+  | 'empty'
+  | 'corrupt-v2-recovered-v1'
+  | 'corrupt-v2-empty';
+
+export type LoadV2Result = {
+  data: PersonalDataV2;
+  status: LoadV2Status;
+};
+
+export function loadDataV2WithStatus(
+  storage: Pick<Storage, 'getItem' | 'setItem'> = localStorage
+): LoadV2Result {
+  let hasCorruptV2 = false;
   try {
     const rawV2 = storage.getItem(STORAGE_KEY_V2);
-    if (rawV2) {
-      const parsedV2 = validatePersonalDataV2(JSON.parse(rawV2));
-      if (parsedV2) return parsedV2;
-    }
-    const rawV1 = storage.getItem(STORAGE_KEY);
-    if (rawV1) {
-      const parsedV1 = validatePersonalData(JSON.parse(rawV1));
-      if (parsedV1) {
-        const migrated = migrateV1ToV2(parsedV1);
-        try {
-          storage.setItem(STORAGE_KEY_V2, JSON.stringify(migrated));
-        } catch {
-          // Non-destructive: even if writing v2 fails, return migrated in memory without touching v1
+    if (rawV2 !== null) {
+      try {
+        const parsedV2 = validatePersonalDataV2(JSON.parse(rawV2));
+        if (parsedV2) {
+          return { data: parsedV2, status: 'ok' };
         }
-        return migrated;
+      } catch {
+        // fall through to corrupt-v2 recovery without overwriting STORAGE_KEY_V2
+      }
+      hasCorruptV2 = true;
+    }
+
+    const rawV1 = storage.getItem(STORAGE_KEY);
+    if (rawV1 !== null) {
+      try {
+        const parsedV1 = validatePersonalData(JSON.parse(rawV1));
+        if (parsedV1) {
+          const migrated = migrateV1ToV2(parsedV1);
+          if (hasCorruptV2) {
+            // Preserve corrupted v2 raw bytes and valid v1; return safe read-only fallback
+            return { data: migrated, status: 'corrupt-v2-recovered-v1' };
+          }
+          try {
+            storage.setItem(STORAGE_KEY_V2, JSON.stringify(migrated));
+          } catch {
+            // Non-destructive
+          }
+          return { data: migrated, status: 'migrated-v1' };
+        }
+      } catch {
+        // v1 unreadable
       }
     }
-    return emptyDataV2();
+    return {
+      data: emptyDataV2(),
+      status: hasCorruptV2 ? 'corrupt-v2-empty' : 'empty',
+    };
   } catch {
-    return emptyDataV2();
+    return { data: emptyDataV2(), status: 'empty' };
   }
+}
+
+export function loadDataV2(storage: Pick<Storage, 'getItem' | 'setItem'> = localStorage): PersonalDataV2 {
+  return loadDataV2WithStatus(storage).data;
 }
 
 export function saveDataV2(
@@ -190,7 +234,23 @@ export function parseImportData(value: unknown): PersonalDataV2 | null {
 
 export type ImportMergeResult =
   | { ok: true; data: PersonalDataV2 }
-  | { ok: false; reason: 'invalid' | 'alias-collision'; alias?: string; conflictTitle?: string };
+  | {
+      ok: false;
+      reason: 'invalid' | 'alias-collision' | 'id-conflict';
+      alias?: string;
+      conflictTitle?: string;
+    };
+
+function promptsMatchContent(a: PersonalPrompt, b: PersonalPrompt): boolean {
+  return (
+    a.title === b.title &&
+    a.template === b.template &&
+    a.category === b.category &&
+    a.description === b.description &&
+    (a.alias ?? '') === (b.alias ?? '') &&
+    a.keywords.join('\0') === b.keywords.join('\0')
+  );
+}
 
 export function mergeImportedData(
   current: PersonalDataV2,
@@ -202,13 +262,22 @@ export function mergeImportedData(
     return { ok: false, reason: 'invalid' };
   }
 
-  // Validate alias uniqueness of imported prompts against built-ins and remaining current prompts
+  const currentById = new Map(current.prompts.map((p) => [p.id, p]));
   const remainingCurrent = current.prompts.filter(
     (p) => !parsed.prompts.some((q) => q.id === p.id)
   );
   const seenImportedAliases = new Set<string>();
 
   for (const p of parsed.prompts) {
+    const existing = currentById.get(p.id);
+    if (existing && !promptsMatchContent(existing, p)) {
+      return {
+        ok: false,
+        reason: 'id-conflict',
+        conflictTitle: existing.title,
+      };
+    }
+
     if (!p.alias) continue;
     const norm = normalizeAlias(p.alias);
     if (!norm) continue;

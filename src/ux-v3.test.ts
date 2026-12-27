@@ -15,17 +15,21 @@ import { imagePrompts } from './data/image';
 import { originalPrompts } from './data/original';
 import {
   createInitialDraft,
+  getDraftKey,
   getMissingRequiredFields,
+  getUnresolvedStructuredPlaceholders,
   reapplyTemplate,
   renderPromptText,
   switchDraftLanguage,
   updateDraftField,
   updateDraftManualText,
 } from './editor';
+import { buildSearchIndex, searchIndexed } from './search';
 import {
   deletePersonalPrompt,
   detectPlaceholders,
   loadDataV2,
+  loadDataV2WithStatus,
   mergeImportedData,
   saveDataV2,
   STORAGE_KEY,
@@ -322,3 +326,174 @@ describe('v1 -> v2 storage migration, import/export, and delete cleanup', () => 
     expect(cleaned.recent).toEqual(['community-eli5']);
   });
 });
+
+describe('PR #1 review regression cases', () => {
+  it('rejects differing same-ID v1/v2 imports without overwriting current data (idempotent when identical)', () => {
+    const current: PersonalDataV2 = {
+      schemaVersion: 2,
+      prompts: [
+        {
+          id: 'user-same',
+          title: 'Current Title',
+          category: '寫作與改寫',
+          description: '',
+          template: 'Current newest text',
+          useCases: [],
+          keywords: ['k1'],
+          language: 'zh-Hant',
+          updatedAt: 200,
+          alias: 'current-alias',
+        },
+      ],
+      favorites: ['user-same'],
+      recent: ['user-same'],
+    };
+
+    const olderV1: PersonalData = {
+      schemaVersion: 1,
+      prompts: [
+        {
+          id: 'user-same',
+          title: 'Current Title',
+          category: '寫作與改寫',
+          description: '',
+          template: 'Older stale text',
+          useCases: [],
+          keywords: ['k1'],
+          language: 'zh-Hant',
+          updatedAt: 100,
+        },
+      ],
+      favorites: [],
+      recent: [],
+    };
+    const v1Res = mergeImportedData(current, olderV1, upgradedBuiltIns);
+    expect(v1Res.ok).toBe(false);
+    if (!v1Res.ok) expect(v1Res.reason).toBe('id-conflict');
+    expect(current.prompts[0].template).toBe('Current newest text');
+
+    const olderV2: PersonalDataV2 = {
+      schemaVersion: 2,
+      prompts: [
+        {
+          ...current.prompts[0],
+          template: 'Older v2 text',
+          updatedAt: 150,
+        },
+      ],
+      favorites: [],
+      recent: [],
+    };
+    const v2Res = mergeImportedData(current, olderV2, upgradedBuiltIns);
+    expect(v2Res.ok).toBe(false);
+    if (!v2Res.ok) expect(v2Res.reason).toBe('id-conflict');
+    expect(current.prompts[0].template).toBe('Current newest text');
+
+    // Identical content re-import is idempotent
+    const sameRes = mergeImportedData(
+      current,
+      { schemaVersion: 2, prompts: [current.prompts[0]], favorites: [], recent: [] },
+      upgradedBuiltIns
+    );
+    expect(sameRes.ok).toBe(true);
+  });
+
+  it('recovers valid v1 when v2 is corrupt JSON and preserves exact corrupt v2 & v1 bytes', () => {
+    const v1: PersonalData = {
+      schemaVersion: 1,
+      prompts: [
+        {
+          id: 'user-v1-safe',
+          title: 'Safe V1',
+          category: '寫作與改寫',
+          description: '',
+          template: 'v1 template',
+          useCases: [],
+          keywords: [],
+          language: 'zh-Hant',
+          updatedAt: 50,
+        },
+      ],
+      favorites: ['original-01'],
+      recent: ['user-v1-safe'],
+    };
+    const v1Raw = JSON.stringify(v1);
+    const corruptV2Raw = '{corrupt-json:::';
+    const storage = createMemoryStorage({
+      [STORAGE_KEY]: v1Raw,
+      [STORAGE_KEY_V2]: corruptV2Raw,
+    });
+
+    const loaded = loadDataV2WithStatus(storage);
+    expect(loaded.status).toBe('corrupt-v2-recovered-v1');
+    expect(loaded.data.prompts).toHaveLength(1);
+    expect(loaded.data.prompts[0].id).toBe('user-v1-safe');
+    expect(storage.getItem(STORAGE_KEY_V2)).toBe(corruptV2Raw);
+    expect(storage.getItem(STORAGE_KEY)).toBe(v1Raw);
+  });
+
+  it('finds /jetflyover as exact command and reserves both /jetflyover and /jet-flyover', () => {
+    const hits = searchIndexed(buildSearchIndex(curatedCards), '/jetflyover', 'all', 'all');
+    expect(hits.length).toBeGreaterThan(0);
+    expect(hits[0].prompt.id).toBe('curated-jet-flyover');
+    expect(hits[0].exactCommand).toBe(true);
+
+    expect(checkAliasCollision('/jetflyover', upgradedBuiltIns, []).ok).toBe(false);
+    expect(checkAliasCollision('/jet-flyover', upgradedBuiltIns, []).ok).toBe(false);
+  });
+
+  it('rejects invalid alias syntax such as bad/alias!? on both save and import', () => {
+    const badSave = checkAliasCollision('bad/alias!?', upgradedBuiltIns, []);
+    expect(badSave.ok).toBe(false);
+    if (!badSave.ok) expect(badSave.reason).toBe('invalid');
+
+    const slashOnly = checkAliasCollision('///', upgradedBuiltIns, []);
+    expect(slashOnly.ok).toBe(false);
+
+    const badImport = mergeImportedData(
+      { schemaVersion: 2, prompts: [], favorites: [], recent: [] },
+      {
+        schemaVersion: 2,
+        prompts: [
+          {
+            id: 'user-bad-alias',
+            title: 'Bad Alias',
+            category: '寫作與改寫',
+            description: '',
+            template: 'body',
+            useCases: [],
+            keywords: [],
+            language: 'zh-Hant',
+            updatedAt: 1,
+            alias: 'bad/alias!?',
+          },
+        ],
+        favorites: [],
+        recent: [],
+      },
+      upgradedBuiltIns
+    );
+    expect(badImport.ok).toBe(false);
+  });
+
+  it('requires customAspect when custom is selected, flags structured placeholders, and separates structured vs legacy draft keys', () => {
+    const jet = curatedCards.find((c) => c.id === 'curated-jet-flyover')!;
+    let draft = createInitialDraft(jet, true);
+    draft = updateDraftField(jet, draft, 'aircraft', 'A350-900', true);
+    draft = updateDraftField(jet, draft, 'city', 'Tainan City', true);
+    draft = updateDraftField(jet, draft, 'aspect', 'custom', true);
+    expect(getMissingRequiredFields(jet, draft)).toEqual(['customAspect']);
+
+    draft = updateDraftField(jet, draft, 'customAspect', '4:5', true);
+    expect(getMissingRequiredFields(jet, draft)).toEqual([]);
+
+    const manualWithPlaceholder = updateDraftManualText(draft, 'Fly [AIRCRAFT] over Tainan');
+    expect(getUnresolvedStructuredPlaceholders(jet, manualWithPlaceholder)).toEqual(['[AIRCRAFT]']);
+
+    const structuredEli5 = curatedCards.find((c) => c.id === 'community-eli5')!;
+    const legacyEli5 = baseBuiltIns.find((c) => c.id === 'community-eli5')!;
+    expect(getDraftKey(structuredEli5)).toBe('structured:community-eli5');
+    expect(getDraftKey(legacyEli5)).toBe('legacy:community-eli5');
+  });
+});
+
